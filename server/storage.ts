@@ -1,9 +1,8 @@
-
 import { users, nfts, rituals, userRituals, type User, type InsertUser, type Nft, type InsertNft, type Ritual, type InsertRitual, type UserRitual, type InsertUserRitual } from "@shared/schema";
 
 export interface IStorage {
   // Users
-  getUser(id: number): Promise<User | undefined>;
+  getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
 
@@ -19,6 +18,7 @@ export interface IStorage {
   // User Rituals
   getUserRitual(userId: number, ritualId: number): Promise<UserRitual | undefined>;
   createUserRitual(userRitual: InsertUserRitual): Promise<UserRitual>;
+  completeRitual(userRitual: any): Promise<UserRitual>;
 }
 
 export class MemStorage implements IStorage {
@@ -44,8 +44,8 @@ export class MemStorage implements IStorage {
     this.currentUserRitualId = 1;
   }
 
-  async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
+  async getUser(id: string): Promise<User | undefined> {
+    return this.users.get(Number(id));
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
@@ -110,6 +110,10 @@ export class MemStorage implements IStorage {
     };
     this.userRituals.set(id, userRitual);
     return userRitual;
+  }
+
+  async completeRitual(userRitual: any): Promise<UserRitual> {
+    return this.createUserRitual(userRitual);
   }
 }
 

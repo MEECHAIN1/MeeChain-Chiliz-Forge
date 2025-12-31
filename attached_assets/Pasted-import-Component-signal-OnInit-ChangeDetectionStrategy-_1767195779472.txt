@@ -1,0 +1,275 @@
+import { Component, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-root',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="min-h-screen bg-slate-950 text-white font-sans p-4 md:p-8">
+      <!-- สถานะการเชื่อมต่อ Bot -->
+      <div class="max-w-4xl mx-auto mb-4 flex justify-end">
+        <div [class]="botConnected() ? 'text-emerald-400' : 'text-amber-500'" class="text-xs flex items-center gap-2 font-mono bg-slate-900/50 px-3 py-1 rounded-full border border-slate-800">
+          <span class="relative flex h-2 w-2">
+            <span [class]="botConnected() ? 'bg-emerald-400' : 'bg-amber-500'" class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"></span>
+            <span [class]="botConnected() ? 'bg-emerald-400' : 'bg-amber-500'" class="relative inline-flex rounded-full h-2 w-2"></span>
+          </span>
+          {{ botConnected() ? 'BOT: ออนไลน์' : 'BOT: ออฟไลน์ (รอสัญญาณ)' }}
+        </div>
+      </div>
+
+      <!-- ส่วนหัว -->
+      <header class="max-w-4xl mx-auto flex justify-between items-center mb-12">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 bg-red-600 rounded-2xl flex items-center justify-center shadow-lg shadow-red-900/30 rotate-3">
+            <span class="text-2xl text-white">⚽</span>
+          </div>
+          <div>
+            <h1 class="text-2xl font-black tracking-tighter uppercase italic">Ritual<span class="text-red-500">Chiliz</span></h1>
+            <p class="text-[10px] text-slate-500 font-bold tracking-[0.2em] uppercase">Sport Contributor Ecosystem</p>
+          </div>
+        </div>
+        
+        <button 
+          (click)="connectWallet()"
+          [class]="walletAddress() ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/50' : 'bg-red-600 hover:bg-red-700'"
+          class="px-6 py-2.5 rounded-xl font-bold transition-all active:scale-95 text-sm shadow-lg shadow-black/20"
+        >
+          {{ walletAddress() ? (walletAddress() | slice:0:6) + '...' + (walletAddress() | slice:-4) : 'Connect Wallet' }}
+        </button>
+      </header>
+
+      <main class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+        
+        <!-- คอลัมน์ซ้าย: สถานะแมตช์และปุ่ม Mint -->
+        <div class="space-y-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-[2.5rem] p-8 shadow-2xl relative overflow-hidden group">
+            <!-- เอฟเฟกต์พื้นหลังเมื่อชนะ -->
+            @if (isVictoryDetected()) {
+              <div class="absolute inset-0 bg-emerald-500/5 backdrop-blur-[2px] animate-pulse"></div>
+            }
+
+            <div class="relative z-10">
+              <div class="flex items-center gap-2 mb-6 text-slate-500 text-[10px] font-black uppercase tracking-[0.2em]">
+                Live Match Ritual
+              </div>
+              
+              <div class="flex justify-between items-center mb-8">
+                <div class="text-center">
+                  <div class="w-16 h-16 bg-slate-800 rounded-full mb-2 flex items-center justify-center text-3xl shadow-inner">🅰️</div>
+                  <p class="font-bold text-xs">TEAM A</p>
+                </div>
+                <div class="text-center bg-slate-950 px-4 py-2 rounded-2xl border border-slate-800">
+                  <span class="text-3xl font-black italic tracking-widest text-red-500">{{ matchScore() }}</span>
+                </div>
+                <div class="text-center">
+                  <div class="w-16 h-16 bg-slate-800 rounded-full mb-2 flex items-center justify-center text-3xl shadow-inner">🅱️</div>
+                  <p class="font-bold text-xs">TEAM B</p>
+                </div>
+              </div>
+
+              <p class="text-slate-400 text-sm mb-8 leading-relaxed font-medium">
+                {{ botMessage() }}
+              </p>
+              
+              <div class="w-full bg-slate-800 h-1.5 rounded-full mb-8 overflow-hidden">
+                <div [style.width.%]="mintProgress()" class="h-full bg-gradient-to-r from-red-600 to-rose-500 transition-all duration-300 shadow-[0_0_10px_rgba(225,29,72,0.5)]"></div>
+              </div>
+
+              <button 
+                [disabled]="!walletAddress() || isMinting() || !isVictoryDetected()"
+                (click)="startMintRitual()"
+                class="w-full py-5 rounded-[1.5rem] bg-gradient-to-r from-red-600 via-red-500 to-rose-500 font-black text-lg uppercase italic tracking-tighter shadow-xl shadow-red-900/30 hover:shadow-red-900/50 disabled:opacity-20 disabled:grayscale transition-all active:scale-[0.97]"
+              >
+                @if (isMinting()) {
+                  <span>กำลังประกอบพิธี Mint...</span>
+                } @else if (!walletAddress()) {
+                  <span>Connect Wallet เพื่อเริ่ม</span>
+                } @else if (!isVictoryDetected()) {
+                  <span>รอผลการแข่งขันเพื่อรับสิทธิ์</span>
+                } @else {
+                  <span>🏆 Mint Victory Badge</span>
+                }
+              </button>
+            </div>
+          </div>
+
+          <!-- Log กิจกรรม -->
+          <div class="bg-slate-900/30 border border-slate-800/50 rounded-[2rem] p-6 backdrop-blur-md">
+            <h3 class="font-black text-[10px] mb-6 flex items-center gap-2 text-slate-500 uppercase tracking-widest">
+              <span class="w-1.5 h-1.5 bg-red-500 rounded-full"></span> 
+              Bot Signal History
+            </h3>
+            <div class="space-y-4">
+              @for (log of activityLogs(); track $index) {
+                <div class="flex items-start gap-4 animate-in slide-in-from-left duration-300">
+                  <span class="text-[10px] font-mono text-slate-600 mt-1">{{ log.time }}</span>
+                  <p class="text-xs text-slate-400 leading-relaxed">{{ log.message }}</p>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- คอลัมน์ขวา: พรีวิว NFT -->
+        <div class="flex flex-col items-center justify-center perspective-1000">
+          <div class="relative group">
+            <!-- Glow Effect -->
+            <div [class.opacity-100]="minted()" class="absolute -inset-4 bg-gradient-to-r from-red-600 to-rose-500 rounded-[3rem] blur-2xl opacity-10 group-hover:opacity-30 transition duration-1000"></div>
+            
+            <div class="relative bg-slate-900 border border-slate-800 rounded-[2.5rem] overflow-hidden w-full max-w-[340px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.5)] transition-transform duration-500 group-hover:scale-[1.02]">
+              <div class="aspect-square bg-slate-950 flex flex-col items-center justify-center p-8 relative overflow-hidden">
+                <!-- ลายน้ำพื้นหลัง -->
+                <div class="absolute inset-0 opacity-[0.03] flex items-center justify-center pointer-events-none">
+                  <span class="text-[15rem] font-black rotate-12">CHZ</span>
+                </div>
+
+                @if (!minted()) {
+                  <div class="text-6xl grayscale opacity-10 animate-pulse relative z-10">⚽</div>
+                } @else {
+                  <div class="relative z-10 text-center animate-in zoom-in duration-1000">
+                    <div class="text-9xl mb-6 drop-shadow-[0_10px_20px_rgba(220,38,38,0.5)] animate-bounce-slow">🏆</div>
+                    <h3 class="text-2xl font-black text-white uppercase italic tracking-tighter leading-none mb-2">Victory<br>Badge</h3>
+                    <div class="inline-block px-3 py-1 bg-red-600 text-[10px] font-black tracking-widest rounded-full">TEAM A EDITION</div>
+                  </div>
+                }
+              </div>
+              
+              <div class="p-8 border-t border-slate-800/50 bg-slate-900/50">
+                <div class="flex justify-between items-end gap-4">
+                  <div class="flex-1">
+                    <p class="text-[9px] text-slate-500 uppercase font-black tracking-widest mb-2">Owner Info</p>
+                    <p class="font-bold text-xs truncate" [class.text-emerald-400]="minted()">
+                      {{ minted() ? walletAddress() : 'WAITING FOR RITUAL...' }}
+                    </p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-[9px] text-slate-500 uppercase font-black tracking-widest mb-2">Asset ID</p>
+                    <p class="font-black text-xl italic text-slate-300">#{{ currentTokenId() || '---' }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-12 grid grid-cols-2 gap-3 w-full max-w-[340px]">
+            <div class="bg-slate-900/50 border border-slate-800 p-3 rounded-2xl text-center">
+              <p class="text-[8px] text-slate-500 uppercase font-black tracking-tighter mb-1">Network</p>
+              <p class="text-[10px] font-bold">Chiliz Spicy</p>
+            </div>
+            <div class="bg-slate-900/50 border border-slate-800 p-3 rounded-2xl text-center">
+              <p class="text-[8px] text-slate-500 uppercase font-black tracking-tighter mb-1">Standard</p>
+              <p class="text-[10px] font-bold">ERC-721</p>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Success Modal -->
+      @if (showSuccessModal()) {
+        <div class="fixed inset-0 bg-black/95 backdrop-blur-xl flex items-center justify-center z-50 p-6 animate-in fade-in duration-500">
+          <div class="bg-slate-900 border border-red-500/30 p-12 rounded-[3.5rem] max-w-sm w-full text-center shadow-[0_0_100px_rgba(220,38,38,0.3)]">
+            <div class="text-8xl mb-8 animate-bounce">🎊</div>
+            <h2 class="text-4xl font-black mb-4 uppercase italic text-white tracking-tighter">Minted!</h2>
+            <p class="text-slate-400 mb-10 text-sm leading-relaxed font-medium px-4">
+              พิธีกรรมเสร็จสิ้น! คุณได้รับ Victory Badge ของแท้บน Chiliz Chain เรียบร้อยแล้ว
+            </p>
+            <button (click)="showSuccessModal.set(false)" class="w-full py-5 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-black uppercase italic shadow-xl shadow-red-900/40 transition-all active:scale-95">
+              เข้าสู่คอลเลกชัน
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  `,
+  styles: `
+    @keyframes bounce-slow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-15px); }
+    }
+    .animate-bounce-slow { animation: bounce-slow 3s infinite ease-in-out; }
+    .perspective-1000 { perspective: 1000px; }
+  `
+})
+export class App implements OnInit {
+  // --- สถานะ (Signals) ---
+  walletAddress = signal<string | null>(null);
+  isMinting = signal(false);
+  mintProgress = signal(0);
+  minted = signal(false);
+  showSuccessModal = signal(false);
+  isVictoryDetected = signal(false);
+  botConnected = signal(false);
+  botMessage = signal('กำลังเชื่อมต่อกับ Sport Bot เพื่อรอผลการแข่งขัน...');
+  matchScore = signal('0-0');
+  currentTokenId = signal(0);
+  activityLogs = signal<{time: string, message: string}[]>([]);
+
+  ngOnInit() {
+    this.initBotSimulation();
+    this.addLog('System: แอปเริ่มต้นทำงาน... รอป้อนสัญญาณจาก Chiliz Chain');
+  }
+
+  // จำลองการเชื่อมต่อ Bot (เนื่องจากใน Preview ไม่สามารถใช้ Socket.io ภายนอกได้โดยตรง)
+  private initBotSimulation() {
+    this.addLog('Bot: กำลังค้นหาแมตช์ที่กำลังแข่งใน Chiliz Ecosystem...');
+    
+    // จำลองการเชื่อมต่อสำเร็จใน 2 วินาที
+    setTimeout(() => {
+      this.botConnected.set(true);
+      this.addLog('Bot: เชื่อมต่อสำเร็จ! ติดตามแมตช์ Team A vs Team B');
+      
+      // จำลองแมตช์แข่งไปเรื่อยๆ
+      setTimeout(() => {
+        this.matchScore.set('1-0');
+        this.addLog('Bot: GOAL! Team A ขึ้นนำ 1-0');
+      }, 5000);
+
+      // จำลองสัญญาณชัยชนะหลังจาก 10 วินาที
+      setTimeout(() => {
+        this.matchScore.set('2-1');
+        this.isVictoryDetected.set(true);
+        this.botMessage.set('จบเกม! Team A ชนะ 2-1 สิทธิ์การรับ Badge ของคุณเปิดใช้งานแล้ว');
+        this.addLog('🏆 Bot: ตรวจพบชัยชนะ! ส่งสัญญาณ Ritual Trigger ไปที่ Angular');
+      }, 12000);
+    }, 2000);
+  }
+
+  async connectWallet() {
+    // จำลองการเชื่อมต่อกระเป๋า
+    this.addLog('Wallet: กำลังขอสิทธิ์การเชื่อมต่อ...');
+    setTimeout(() => {
+      this.walletAddress.set('0x71C7656EC7ab88b098defB751B7401B5f6d8976F');
+      this.addLog('Wallet: เชื่อมต่อสำเร็จ (Chiliz Spicy Testnet)');
+    }, 1000);
+  }
+
+  async startMintRitual() {
+    if (!this.walletAddress() || this.isMinting()) return;
+    
+    this.isMinting.set(true);
+    this.addLog('Blockchain: เริ่มส่ง Transaction ไปยัง Chiliz Chain...');
+
+    // จำลองกระบวนการ Mint
+    let interval = setInterval(() => {
+      this.mintProgress.update(v => v + 5);
+      if (this.mintProgress() >= 100) {
+        clearInterval(interval);
+        this.completeMint();
+      }
+    }, 150);
+  }
+
+  private completeMint() {
+    this.minted.set(true);
+    this.showSuccessModal.set(true);
+    this.isMinting.set(false);
+    this.currentTokenId.set(888);
+    this.addLog('✅ Blockchain: Mint สำเร็จ! TX: 0x' + Math.random().toString(16).slice(2));
+  }
+
+  private addLog(message: string) {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.activityLogs.update(prev => [{ time: timeStr, message }, ...prev.slice(0, 5)]);
+  }
+}

@@ -1,6 +1,7 @@
 
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { Server as SocketServer } from "socket.io";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
@@ -9,6 +10,36 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  const io = new SocketServer(httpServer, {
+    cors: {
+      origin: "*",
+      methods: ["GET", "POST"]
+    }
+  });
+
+  let matchData = {
+    homeTeam: "Team A",
+    awayTeam: "Team B",
+    score: "0-0",
+    isFinished: false
+  };
+
+  io.on('connection', (socket) => {
+    console.log(`📡 แฟนคลับเชื่อมต่อเข้ามา: ${socket.id}`);
+    socket.emit('MATCH_STATUS_UPDATE', matchData);
+
+    socket.on('TRIGGER_WIN', () => {
+      matchData.score = "2-1";
+      matchData.isFinished = true;
+      
+      console.log("🏆 ส่งสัญญาณชัยชนะ Ritual Trigger!");
+      io.emit('RITUAL_TRIGGER', {
+        team: "Team A",
+        message: "ชัยชนะเป็นของ Team A! กดรับ NFT ได้ทันที",
+        metadata: "ipfs://QmVictoryBadgeHash"
+      });
+    });
+  });
 
   // Seed Data
   async function seed() {
@@ -50,7 +81,7 @@ export async function registerRoutes(
 
   // Users
   app.get(api.users.get.path, async (req, res) => {
-    const user = await storage.getUser(Number(req.params.id));
+    const user = await storage.getUser(req.params.id);
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);
   });
@@ -79,8 +110,6 @@ export async function registerRoutes(
         attributes: req.body.attributes
       });
       
-      // Award points logic could go here
-      
       res.status(201).json(nft);
     } catch (e) {
       res.status(400).json({ message: "Minting failed" });
@@ -94,11 +123,7 @@ export async function registerRoutes(
   });
 
   app.post(api.rituals.complete.path, async (req, res) => {
-    const existing = await storage.getUserRitual(req.body.userId, req.body.ritualId);
-    if (existing) {
-      return res.status(400).json({ message: "Ritual already completed" });
-    }
-    const completed = await storage.createUserRitual(req.body);
+    const completed = await storage.completeRitual(req.body);
     res.status(201).json(completed);
   });
 
@@ -118,6 +143,8 @@ export async function registerRoutes(
       action = "/rituals";
     } else if (lowerMsg.includes("hello") || lowerMsg.includes("hi")) {
       reply = "Hello Tanawat! Ready to support your team?";
+    } else if (lowerMsg.includes("score")) {
+      reply = `The current score is ${matchData.homeTeam} ${matchData.score} ${matchData.awayTeam}.`;
     }
 
     res.json({ reply, action });
